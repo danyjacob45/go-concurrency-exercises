@@ -159,19 +159,33 @@ func NilChannelBehavior() string {
 
 // generator creates values and sends them on a send-only channel
 func generator(out chan<- int, count int) {
-	// YOUR CODE HERE
+	for i:= 0; i < count; i++ {
+		out <- i
+	}
+	close(out)
 }
 
 // squarer receives from one channel, squares, sends to another
 func squarer(in <-chan int, out chan<- int) {
 	// TODO: For each value from in, send its square to out
+	for val := range (in) {
+		out <- val * val
+	}
+	close(out)
 }
 
 // ChannelDirectionDemo ties it together
 // TODO: Create channels, wire up generator -> squarer, return sum of squares
 func ChannelDirectionDemo(count int) int {
-	// YOUR CODE HERE
-	return 0
+	inputCh := make(chan int)
+	generator(inputCh, 10)
+	outputCh := make(chan int)
+	squarer(inputCh, outputCh)
+	sumOfSquare := 0
+	for ele := range(outputCh){
+		sumOfSquare += ele
+	}
+	return sumOfSquare
 }
 
 // =============================================================================
