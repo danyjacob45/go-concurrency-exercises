@@ -1,6 +1,7 @@
 package concurrency
 
 import (
+	"fmt"
 	"time"
 )
 
@@ -31,15 +32,23 @@ import (
 //
 // QUESTION: Where does the goroutine block? Before or after the sleep?
 func UnbufferedDemo() int {
-	// YOUR CODE HERE
-	return 0
+	var resultInt int
+	unbufferedDemo := make(chan int)
+	go func() {
+		unbufferedDemo <- 42
+		time.Sleep(100 * time.Millisecond)
+	}()
+	resultInt = <-unbufferedDemo
+	return resultInt
 }
 
 // BufferedDemo demonstrates buffered channel behavior.
 // A buffered channel allows sends to complete without blocking (until full).
 func BufferedDemo() int {
-	// YOUR CODE HERE
-	return 0
+	bufferedDemo := make(chan int, 2)
+	bufferedDemo <- 1
+	bufferedDemo <- 2
+	return 1
 }
 
 // BufferFullDemo demonstrates what happens when a buffer fills up.
@@ -53,8 +62,18 @@ func BufferedDemo() int {
 //
 // QUESTION: What would happen if you didn't have the goroutine?
 func BufferFullDemo() bool {
-	// YOUR CODE HERE
-	return true
+	fullBufferDemo := make (chan int, 2)
+	fullBufferDemo <- 1
+	fullBufferDemo <- 2
+	go func () {
+		for val := range fullBufferDemo {
+			fmt.Println("Recieved value: %i", val)
+			time.Sleep( 50 * time.Millisecond)
+		}
+	}()
+
+	fullBufferDemo <- 3
+	return len(fullBufferDemo) == 1
 }
 
 // ClosedChannelReceive demonstrates receiving from a closed channel.
@@ -68,8 +87,21 @@ func BufferFullDemo() bool {
 // HINT: Use the "comma ok" idiom to detect when channel is exhausted
 // QUESTION: How many receives can you do? What do you get after the buffered values?
 func ClosedChannelReceive() []string {
-	// YOUR CODE HERE
-	return nil
+	var result []string
+	closedChan := make(chan string, 2)
+	closedChan <- "first"
+	closedChan <- "second"
+	close(closedChan)
+
+	for {
+		val, ok := <- closedChan
+		if !ok {
+		break
+		}else{
+			append(result, "hello")
+		}
+	}
+	return result
 }
 
 // RangeOverChannel demonstrates using range to receive until close.
@@ -82,8 +114,18 @@ func ClosedChannelReceive() []string {
 //
 // NOTE: range automatically stops when channel is closed
 func RangeOverChannel() int {
-	// YOUR CODE HERE
-	return 0
+	unbufferedChan := make(chan int)
+	go func () {
+		unbufferedChan <- 1
+		unbufferedChan <- 2
+		unbufferedChan <- 3
+		close(unbufferedChan)
+	}()
+	sum := 0
+	for val := range(unbufferedChan){
+		sum += val
+	}
+	return sum
 }
 
 // NilChannelBehavior demonstrates that nil channels block forever.
@@ -96,8 +138,18 @@ func RangeOverChannel() int {
 //
 // QUESTION: Why would you ever want a nil channel? (Hint: dynamic select cases)
 func NilChannelBehavior() string {
-	// YOUR CODE HERE
-	return ""
+	var nilChan chan int
+	timeDuration := time.newTimer(100 * time.Millisecond)
+	defer timeDuration.stop()
+	for {
+		select {
+			case <- nilChan:
+				return "received"
+			case timeDuration.C:
+				break
+		}
+	}
+	return "timeout"
 }
 
 // ChannelDirection demonstrates send-only and receive-only channel types.
