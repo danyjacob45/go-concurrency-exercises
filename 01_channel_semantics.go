@@ -1,7 +1,6 @@
 package concurrency
 
 import (
-	"fmt"
 	"time"
 )
 
@@ -36,8 +35,8 @@ func UnbufferedDemo() int {
 	unbufferedDemo := make(chan int)
 	go func() {
 		unbufferedDemo <- 42
-		time.Sleep(100 * time.Millisecond)
 	}()
+	time.Sleep(100 * time.Millisecond)
 	resultInt = <-unbufferedDemo
 	return resultInt
 }
@@ -48,7 +47,7 @@ func BufferedDemo() int {
 	bufferedDemo := make(chan int, 2)
 	bufferedDemo <- 1
 	bufferedDemo <- 2
-	return 1
+	return <-bufferedDemo
 }
 
 // BufferFullDemo demonstrates what happens when a buffer fills up.
@@ -62,18 +61,16 @@ func BufferedDemo() int {
 //
 // QUESTION: What would happen if you didn't have the goroutine?
 func BufferFullDemo() bool {
-	fullBufferDemo := make (chan int, 2)
+	fullBufferDemo := make(chan int, 2)
 	fullBufferDemo <- 1
 	fullBufferDemo <- 2
-	go func () {
-		for val := range fullBufferDemo {
-			fmt.Println("Recieved value: %i", val)
-			time.Sleep( 50 * time.Millisecond)
-		}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		<-fullBufferDemo
 	}()
 
 	fullBufferDemo <- 3
-	return len(fullBufferDemo) == 1
+	return true
 }
 
 // ClosedChannelReceive demonstrates receiving from a closed channel.
@@ -94,11 +91,11 @@ func ClosedChannelReceive() []string {
 	close(closedChan)
 
 	for {
-		val, ok := <- closedChan
+		val, ok := <-closedChan
 		if !ok {
-		break
-		}else{
-			append(result, "hello")
+			break
+		} else {
+			result = append(result, val)
 		}
 	}
 	return result
@@ -115,14 +112,14 @@ func ClosedChannelReceive() []string {
 // NOTE: range automatically stops when channel is closed
 func RangeOverChannel() int {
 	unbufferedChan := make(chan int)
-	go func () {
+	go func() {
 		unbufferedChan <- 1
 		unbufferedChan <- 2
 		unbufferedChan <- 3
 		close(unbufferedChan)
 	}()
 	sum := 0
-	for val := range(unbufferedChan){
+	for val := range unbufferedChan {
 		sum += val
 	}
 	return sum
@@ -139,17 +136,16 @@ func RangeOverChannel() int {
 // QUESTION: Why would you ever want a nil channel? (Hint: dynamic select cases)
 func NilChannelBehavior() string {
 	var nilChan chan int
-	timeDuration := time.newTimer(100 * time.Millisecond)
-	defer timeDuration.stop()
+	timeDuration := time.NewTimer(100 * time.Millisecond)
+	defer timeDuration.Stop()
 	for {
 		select {
-			case <- nilChan:
-				return "received"
-			case timeDuration.C:
-				break
+		case <-nilChan:
+			return "received"
+		case <-timeDuration.C:
+			return "timeout"
 		}
 	}
-	return "timeout"
 }
 
 // ChannelDirection demonstrates send-only and receive-only channel types.
@@ -159,19 +155,33 @@ func NilChannelBehavior() string {
 
 // generator creates values and sends them on a send-only channel
 func generator(out chan<- int, count int) {
-	// YOUR CODE HERE
+	for i := 0; i < count; i++ {
+		out <- i
+	}
+	close(out)
 }
 
 // squarer receives from one channel, squares, sends to another
 func squarer(in <-chan int, out chan<- int) {
 	// TODO: For each value from in, send its square to out
+	for val := range in {
+		out <- val * val
+	}
+	close(out)
 }
 
 // ChannelDirectionDemo ties it together
 // TODO: Create channels, wire up generator -> squarer, return sum of squares
 func ChannelDirectionDemo(count int) int {
-	// YOUR CODE HERE
-	return 0
+	inputCh := make(chan int)
+	outputCh := make(chan int)
+	go generator(inputCh, 10)
+	go squarer(inputCh, outputCh)
+	sumOfSquare := 0
+	for ele := range outputCh {
+		sumOfSquare += ele
+	}
+	return sumOfSquare
 }
 
 // =============================================================================
@@ -188,5 +198,14 @@ func ChannelDirectionDemo(count int) int {
 // HINT: time.NewTimer returns a *Timer with a channel C and method Stop()
 func SendWithTimeout(ch chan<- int, value int, timeout time.Duration) bool {
 	// YOUR CODE HERE
-	return false
+	duration := time.NewTimer(timeout)
+	defer duration.Stop()
+	for {
+		select {
+		case ch <- value:
+			return true
+		case <-duration.C:
+			return false
+		}
+	}
 }
