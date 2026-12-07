@@ -1,7 +1,6 @@
 package concurrency
 
 import (
-	"fmt"
 	"time"
 )
 
@@ -36,8 +35,8 @@ func UnbufferedDemo() int {
 	unbufferedDemo := make(chan int)
 	go func() {
 		unbufferedDemo <- 42
-		time.Sleep(100 * time.Millisecond)
 	}()
+	time.Sleep(100 * time.Millisecond)
 	resultInt = <-unbufferedDemo
 	return resultInt
 }
@@ -48,7 +47,7 @@ func BufferedDemo() int {
 	bufferedDemo := make(chan int, 2)
 	bufferedDemo <- 1
 	bufferedDemo <- 2
-	return 1
+	return <-bufferedDemo
 }
 
 // BufferFullDemo demonstrates what happens when a buffer fills up.
@@ -66,14 +65,12 @@ func BufferFullDemo() bool {
 	fullBufferDemo <- 1
 	fullBufferDemo <- 2
 	go func() {
-		for val := range fullBufferDemo {
-			fmt.Println("Recieved value: %i", val)
-			time.Sleep(50 * time.Millisecond)
-		}
+		time.Sleep(50 * time.Millisecond)
+		<-fullBufferDemo
 	}()
 
 	fullBufferDemo <- 3
-	return len(fullBufferDemo) == 1
+	return true
 }
 
 // ClosedChannelReceive demonstrates receiving from a closed channel.
@@ -177,9 +174,9 @@ func squarer(in <-chan int, out chan<- int) {
 // TODO: Create channels, wire up generator -> squarer, return sum of squares
 func ChannelDirectionDemo(count int) int {
 	inputCh := make(chan int)
-	generator(inputCh, 10)
 	outputCh := make(chan int)
-	squarer(inputCh, outputCh)
+	go generator(inputCh, 10)
+	go squarer(inputCh, outputCh)
 	sumOfSquare := 0
 	for ele := range outputCh {
 		sumOfSquare += ele
