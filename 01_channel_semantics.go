@@ -98,8 +98,7 @@ func ClosedChannelReceive() []string {
 		if !ok {
 			break
 		} else {
-			fmt.Println(val)
-			result = append(result, "hello")
+			result = append(result, val)
 		}
 	}
 	return result
