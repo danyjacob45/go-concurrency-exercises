@@ -1,5 +1,8 @@
 package concurrency
 
+import (
+	"errors"
+)
 // =============================================================================
 // EXERCISE 1.2: Pipelines with Directional Channels
 // =============================================================================
@@ -34,8 +37,14 @@ package concurrency
 //
 // QUESTION: Why do we return <-chan int instead of chan int?
 func Generate(start, end int) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	startCh := make(chan int)
+	go func () {
+		defer close(startCh)
+		for i:=start; i< end; i++ {
+			startCh <- i
+		}
+	}()
+	return startCh
 }
 
 // Square receives integers, squares them, and sends results.
@@ -52,8 +61,14 @@ func Generate(start, end int) <-chan int {
 //
 // QUESTION: What happens if you forget to close the output channel?
 func Square(in <-chan int) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for ele := range(in){
+			out <- (ele * ele)
+		}
+	}()
+	return out
 }
 
 // Sum receives integers and returns their sum.
@@ -66,8 +81,11 @@ func Square(in <-chan int) <-chan int {
 //
 // NOTE: This function blocks until the channel is closed!
 func Sum(in <-chan int) int {
-	// YOUR CODE HERE
-	return 0
+	sum := 0
+	for ele := range in {
+	sum += ele
+	}
+	return sum
 }
 
 // RunPipeline connects the stages: Generate -> Square -> Sum
@@ -75,8 +93,7 @@ func Sum(in <-chan int) int {
 // TODO: Wire up the pipeline and return the sum of squares from start to end
 // Example: RunPipeline(1, 4) should compute 1^2 + 2^2 + 3^2 = 1 + 4 + 9 = 14
 func RunPipeline(start, end int) int {
-	// YOUR CODE HERE
-	return 0
+	return Sum(Square(Generate(start, end)))
 }
 
 // =============================================================================
@@ -90,8 +107,16 @@ func RunPipeline(start, end int) int {
 // 2. Launches a goroutine that only forwards values where pred(v) is true
 // 3. Closes output when input is exhausted
 func Filter(in <-chan int, pred func(int) bool) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for ele := range in {
+			if pred(ele) {
+				out <- ele
+			}
+		}
+	}()
+	return out
 }
 
 // Map applies a function to each value.
@@ -101,8 +126,14 @@ func Filter(in <-chan int, pred func(int) bool) <-chan int {
 // 2. Launches a goroutine that sends fn(v) for each v
 // 3. Closes output when input is exhausted
 func Map(in <-chan int, fn func(int) int) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for ele := range in {
+			out <- fn(ele)
+		}
+	}()
+	return out
 }
 
 // RunFilterMapPipeline demonstrates chaining multiple transforms.
@@ -115,8 +146,13 @@ func Map(in <-chan int, fn func(int) int) <-chan int {
 //
 // Expected: 2^2 + 4^2 + 6^2 + 8^2 = 4 + 16 + 36 + 64 = 120
 func RunFilterMapPipeline() int {
-	// YOUR CODE HERE
-	return 0
+	inlineSquare := func(a int) int{
+		return a*a
+	}
+	inlineEven := func(a int) bool{
+		return a%2 == 0
+	}
+	return Sum(Map(Filter(Generate(1,11), inlineEven), inlineSquare))
 }
 
 // =============================================================================
@@ -139,8 +175,18 @@ type Result struct {
 //
 // 3. Close the channel when done
 func GenerateWithError(start, end, errEvery int) <-chan Result {
-	// YOUR CODE HERE
-	return nil
+	resCh := make(chan Result)
+	go func () {
+		defer close(resCh)
+		for i := start; i < end; i++ {
+			if i%errEvery == 0 {
+				resCh <- Result{Err: errors.New("Error")}
+			}else {
+				resCh <- Result{Value:i}
+			}
+		}
+	}()
+	return resCh
 }
 
 // ProcessResults demonstrates handling errors in a pipeline.
@@ -151,8 +197,14 @@ func GenerateWithError(start, end, errEvery int) <-chan Result {
 // 3. Sum the successful values
 // 4. Return (sum, errorCount)
 func ProcessResults(in <-chan Result) (sum int, errorCount int) {
-	// YOUR CODE HERE
-	return 0, 0
+	for ele := range in {
+		if ele.Err == nil {
+			errorCount += 1
+		}else{
+			sum += ele.Value
+		}
+	}
+	return sum, errorCount
 }
 
 // =============================================================================
@@ -172,14 +224,36 @@ func ProcessResults(in <-chan Result) (sum int, errorCount int) {
 //
 // HINT: This is a preview of context.Context cancellation patterns!
 func GenerateCancellable(start, end int, done <-chan struct{}) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	out := make(chan int)
+	go func () {
+		defer close(out)
+		for i := start; i < end; i++ {
+			select {
+				case out <- i:
+					continue
+				case <-done:
+					return
+			}
+		}
+	}()
+	return out
 }
 
 // TransformCancellable applies a transform but respects cancellation.
 //
 // TODO: Similar to above, but transforms values until done is closed
 func TransformCancellable(in <-chan int, fn func(int) int, done <-chan struct{}) <-chan int {
-	// YOUR CODE HERE
-	return nil
+	out := make(chan int)
+	go func () {
+		defer close(out)
+		for item := range in {
+			select {
+				case <-done:
+					return
+				case out <- fn(item):
+					continue
+			}
+		}
+	}()
+	return out
 }
