@@ -35,18 +35,18 @@ func CountGoroutines() int {
 // LeakyFunction creates goroutines that never exit.
 // QUESTION: Why don't these goroutines terminate?
 func LeakyFunction() {
-	ch := make(chan int)
+	receiveOnly := make(chan int)
+	sendOnly := make(chan int)
 
 	go func() {
-		val := <-ch // LEAK: blocks forever, no sender
-		_ = val
+		<-receiveOnly // LEAK: no sender will ever write to this channel
 	}()
 
 	go func() {
-		ch <- 42 // LEAK: blocks forever, no receiver
+		sendOnly <- 42 // LEAK: no receiver will ever read from this channel
 	}()
 
-	// Function returns, but goroutines are stuck
+	// Function returns while both goroutines remain blocked forever.
 }
 
 // FixedFunction should not leak goroutines.
